@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>MosaicoNOC</title>
+    <link rel="stylesheet" href="/static/style.css?v={{ versao_estatico }}">
+    <style>
+        @keyframes piscar { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+        .video-overlay {
+            font-size: 1.05rem !important; font-weight: 700 !important;
+            letter-spacing: 0.3px !important; padding: 6px !important;
+            height: auto !important; background: rgba(0,0,0,0.65) !important;
+        }
+        .status-main h3 { font-size: 0.95rem !important; font-weight: 700 !important; }
+        .status-box h3.tempo-sinal { font-size: 0.95rem !important; font-weight: 700 !important; }
+
+        /* ── CONFIG OVERLAY PANEL ── */
+        .config-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.95);
+            z-index: 99;
+            padding: 15px;
+            flex-direction: column;
+            gap: 10px;
+            border-radius: 8px;
+        }
+        .config-overlay.active {
+            display: flex;
+        }
+        .config-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        .config-group label {
+            font-size: 11px;
+            color: #94a3b8;
+            font-weight: bold;
+            text-align: left;
+        }
+        .config-group input, .config-group select {
+            background: #0f172a;
+            color: #00d26a;
+            border: 1px solid #334155;
+            border-radius: 4px;
+            padding: 6px;
+            font-size: 12px;
+            outline: none;
+        }
+        .config-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: auto;
+        }
+        .btn-save {
+            background: #0d2e0d;
+            border: 1px solid #00d26a;
+            color: #00d26a;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        .btn-cancel {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #94a3b8;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        /* ── VU METER LATERAL (Fino, Altura Total) ── */
+        .vu-col-vertical {
+            width: 8px;
+            background: #0a1220;
+            border-radius: 2px;
+            position: relative;
+            overflow: hidden;
+            height: 100%;
+        }
+        .vu-bar-fill-vertical {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 0%;
+            background: linear-gradient(to top, #00c853 0%, #00c853 60%, #ffd600 75%, #ff1744 100%);
+        }
+        .vu-peak-line-vertical {
+            position: absolute; left: 0; right: 0; height: 2px; background: #fff; z-index: 3; opacity: 0;
+        }
+
+        #btn-toggle-alarme { padding:6px 14px; font-size:12px; font-weight:bold; border-radius:5px; border:2px solid; cursor:pointer; transition:all 0.2s ease; letter-spacing:0.5px; }
+        #btn-toggle-alarme.armado { background:#0d2e0d; border-color:#00d26a; color:#00d26a; }
+        #btn-toggle-alarme.armado:hover { background:#0a3d1a; }
+        #btn-toggle-alarme.desarmado { background:#2e0d0d; border-color:#666; color:#888; animation:piscar 1.2s infinite; }
+        #btn-toggle-alarme.desarmado:hover { animation:none; background:#3a1010; border-color:#999; color:#bbb; }
+        #btn-silenciar { background:#990000; border:2px solid #cc0000; color:#fff; padding:5px 12px; font-weight:bold; border-radius:4px; cursor:pointer; font-size:12px; display:none; }
+
+        .modal-base { display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.75); align-items:center; justify-content:center; }
+        .modal-base.show { display:flex; }
+        .modal-content { background:#0f172a; border:1px solid #1e3a5f; border-radius:10px; width:90vw; max-width:1100px; max-height:85vh; display:flex; flex-direction:column; overflow:hidden; }
+        .modal-header { display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid #1e3a5f; flex-shrink:0; }
+        .modal-header h2 { color:#e2e8f0; font-size:1rem; margin:0; }
+        .close-modal { background:none; border:1px solid #334155; color:#94a3b8; border-radius:4px; padding:4px 10px; cursor:pointer; font-size:14px; }
+        .close-modal:hover { background:#1e293b; color:#fff; }
+        .modal-body { overflow-y:auto; padding:20px; flex:1; }
+
+        .modal-logs { display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.75); align-items:center; justify-content:center; }
+        .modal-logs.show { display:flex; }
+        .table-logs { width:100%; border-collapse:collapse; font-size:0.8rem; }
+        .table-logs thead { position:sticky; top:0; background:#0d1b2e; z-index:1; }
+        .table-logs th { padding:10px 14px; color:#94a3b8; text-align:left; border-bottom:1px solid #1e3a5f; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px; }
+        .table-logs td { padding:9px 14px; border-bottom:1px solid #0f2035; color:#cbd5e1; }
+        .table-logs tr:hover td { background:rgba(30,58,95,0.3); }
+        .badge-log { display:inline-block; padding:2px 8px; border-radius:3px; font-size:0.7rem; font-weight:bold; }
+        .badge-log.ok,.badge-log.OK { background:#0d3321; color:#00d26a; }
+        .badge-log.warning,.badge-log.WARNING { background:#3a2e00; color:#ffcc00; }
+        .badge-log.critical,.badge-log.CRITICAL { background:#3a0000; color:#ff3b3b; }
+        #log-status-bar { padding:6px 14px; font-size:0.72rem; color:#64748b; border-top:1px solid #1e3a5f; text-align:right; flex-shrink:0; }
+
+        .alarme-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+        .alarme-card { background:#0a1628; border:1px solid #1e3a5f; border-radius:8px; padding:16px; }
+        .alarme-card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+        .alarme-card-title { font-size:13px; font-weight:bold; color:#e2e8f0; display:flex; align-items:center; gap:8px; }
+        .toggle-wrap { display:flex; align-items:center; gap:8px; }
+        .toggle { position:relative; width:40px; height:22px; }
+        .toggle input { opacity:0; width:0; height:0; }
+        .toggle-slider { position:absolute; inset:0; background:#1e3a5f; border-radius:22px; cursor:pointer; transition:0.3s; }
+        .toggle-slider:before { content:''; position:absolute; width:16px; height:16px; left:3px; bottom:3px; background:#64748b; border-radius:50%; transition:0.3s; }
+        .toggle input:checked + .toggle-slider { background:#0d2e0d; border:1px solid #00d26a; }
+        .toggle input:checked + .toggle-slider:before { transform:translateX(18px); background:#00d26a; }
+        .alarme-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #1e2d4a; }
+        .alarme-row:last-child { border-bottom:none; }
+        .alarme-row label { font-size:11px; color:#94a3b8; font-weight:bold; }
+        .alarme-row select { background:#0f172a; color:#00d26a; border:1px solid #334155; border-radius:4px; font-size:11px; padding:3px 6px; cursor:pointer; outline:none; }
+        .btn-testar { padding:5px 12px; font-size:11px; font-weight:bold; border-radius:4px; border:1px solid #334155; background:#1e293b; color:#94a3b8; cursor:pointer; transition:all 0.2s; }
+        .btn-testar:hover { background:#ff3b3b22; border-color:#ff3b3b; color:#ff3b3b; }
+        .btn-testar.testando { background:#ff3b3b33; border-color:#ff3b3b; color:#ff3b3b; animation:piscar 0.5s infinite; }
+        .alarme-status-panel { background:#0a1628; border:1px solid #1e3a5f; border-radius:8px; padding:16px; margin-bottom:20px; }
+        .alarme-status-title { font-size:12px; color:#64748b; font-weight:bold; letter-spacing:1px; text-transform:uppercase; margin-bottom:12px; }
+        .alarme-status-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+        .alarme-status-item { background:#0f1728; border-radius:6px; padding:10px; text-align:center; border:1px solid #1e2d4a; }
+        .alarme-status-item .tipo { font-size:10px; color:#64748b; font-weight:bold; letter-spacing:1px; margin-bottom:4px; text-transform: capitalize; }
+        .alarme-status-item .estado { font-size:12px; font-weight:bold; }
+        .alarme-status-item .estado.ok { color:#00d26a; }
+        .alarme-status-item .estado.ativo { color:#ff3b3b; animation:piscar 1s infinite; }
+        .alarme-status-item .estado.desabilitado { color:#475569; }
+        .som-test-panel { background:#0a1628; border:1px solid #1e3a5f; border-radius:8px; padding:16px; margin-bottom:20px; }
+        .som-test-title { font-size:12px; color:#64748b; font-weight:bold; letter-spacing:1px; margin-bottom:12px; }
+        .som-test-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+        .btn-som { padding:8px 16px; font-size:12px; font-weight:bold; border-radius:5px; border:2px solid; cursor:pointer; transition:all 0.2s; }
+        .btn-som-teste { background:#0d2e0d; border-color:#00d26a; color:#00d26a; }
+        .btn-som-offline { background:#2e0d0d; border-color:#ff3b3b; color:#ff3b3b; }
+        .btn-som-stop { background:#1e293b; border-color:#64748b; color:#94a3b8; }
+        .volume-row { display:flex; align-items:center; gap:8px; margin-top:12px; }
+        .volume-row label { font-size:11px; color:#94a3b8; font-weight:bold; min-width:60px; }
+        .volume-row input[type=range] { flex:1; max-width:200px; }
+        .volume-val { font-size:11px; color:#00d26a; font-weight:bold; min-width:30px; }
+        .alarme-ativo-badge { display:none; background:#ff3b3b; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:3px; animation:piscar 0.8s infinite; margin-left:4px; }
+        .alarme-ativo-badge.show { display:inline-block; }
+        
+        .btn-som-bloco {
+            background:#1e293b; 
+            font-size:11px; 
+            padding: 4px 10px;
+            border-radius: 4px;
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-som-bloco.ativo { background: #00d26a; color: #000; border-color: #00d26a; }
+        .btn-som-bloco:hover { background: #334155; }
+    </style>
+</head>
+<body>
+
+<!-- LOADING SCREEN -->
+<div id="loading-screen" style="
+    position: fixed; inset: 0; z-index: 99999;
+    background: #060d18;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 24px;
+">
+    <img src="/static/loading.gif" alt="loading" style="width: 220px; border-radius: 12px;">
+    <div style="color: #00d26a; font-size: 18px; font-weight: 700; letter-spacing: 1px;">
+        Central de monitoramento Broadcast
+    </div>
+    <div style="color: #64748b; font-size: 13px;">Inicializando streams...</div>
+</div>
+
+<audio id="audio-alarme" src="/static/sirene.mp3" preload="auto" loop></audio>
+<audio id="audio-monitor" controls style="display:none;"></audio>
+
+<div id="banner-ativar-som" onclick="ativarSomManual()" style="position:relative;z-index:9999;background:#ff3b3b;color:#fff;text-align:center;padding:10px;font-weight:700;font-size:15px;cursor:pointer;animation:pulseBanner 1.5s infinite;">
+    🔇 CLIQUE AQUI PARA ATIVAR O ALARME SONORO — obrigatório pela política do navegador, senão alarmes críticos não vão tocar
+</div>
+<style>@keyframes pulseBanner{0%,100%{opacity:1}50%{opacity:0.7}}</style>
+
+<div class="topbar">
+    <div>
+        <h1>Central de Monitoramento Broadcast</h1>
+        <div class="subtitle">DiCaprio</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+        <button id="btn-toggle-alarme" class="armado" onclick="toggleAlarme()">🔔 Alarme: ON</button>
+        <button id="btn-silenciar" onclick="silenciarAlarme()">🔇 Silenciar</button>
+        <button class="btn-audit" style="background:#1a1f3a;border:1px solid #ff3b3b;color:#ff3b3b;" onclick="abrirCentralAlarmes()">
+            🚨 Central de alarmes <span class="alarme-ativo-badge" id="badge-alarme-ativo">Ativo</span>
+        </button>
+        <button class="btn-audit" onclick="abrirModalLogs()">📋 Logs</button>
+        <button class="btn-audit btn-excel" onclick="exportarParaExcel()">📥 Excel</button>
+    </div>
+</div>
+
+<div class="grid" id="grid">
+    {% for stream in streams %}
+    {% set id_limpo = stream.id|string|trim|lower|replace(" ", "") %}
+    {% set status_upper = stream.status|string|upper %}
+    {% set msg_upper    = stream.mensagem|string|upper %}
+    {% if 'NORMAL' in status_upper or 'OK' in status_upper or 'NORMAL' in msg_upper %}
+        {% set classe_inicial = 'ok' %}
+    {% elif 'INICIALIZANDO' in status_upper or 'INICIALIZANDO' in msg_upper or 'WARNING' in status_upper %}
+        {% set classe_inicial = 'warning' %}
+    {% else %}
+        {% set classe_inicial = 'critical' %}
+    {% endif %}
+
+    <div class="card {{ classe_inicial }}" id="card-{{ id_limpo }}">
+        
+        <div class="config-overlay" id="config-panel-{{ id_limpo }}">
+            <h3>Configurações do Sinal</h3>
+            <div class="config-group">
+                <label>Nome do Sinal:</label>
+                <input type="text" id="input-nome-{{ id_limpo }}" value="{{ stream.nome }}" placeholder="Ex: GOIÂNIA">
+            </div>
+            <div class="config-group">
+                <label>Protocolo:</label>
+                <select id="input-proto-{{ id_limpo }}">
+                    <option value="HLS"  {% if stream.protocolo=='HLS'  %}selected{% endif %}>HLS (.m3u8)</option>
+                    <option value="SRT"  {% if stream.protocolo=='SRT'  %}selected{% endif %}>SRT</option>
+                    <option value="RTMP" {% if stream.protocolo=='RTMP' %}selected{% endif %}>RTMP</option>
+                    <option value="UDP"  {% if stream.protocolo=='UDP'  %}selected{% endif %}>UDP (MPEG-TS)</option>
+                    <option value="RTP"  {% if stream.protocolo=='RTP'  %}selected{% endif %}>RTP</option>
+                    <option value="YOUTUBE" {% if stream.protocolo=='YOUTUBE' %}selected{% endif %}>YouTube Live</option>
+                </select>
+            </div>
+            <div class="config-group">
+                <label>Endereço / IP:</label>
+                <input type="text" id="input-url-{{ id_limpo }}" value="{{ stream.url or '' }}" placeholder="Ex: udp://10.10.2.92:10029">
+            </div>
+            <div class="config-buttons">
+                <button class="btn-save"   onclick="salvarConfiguracao('{{ id_limpo }}')">Salvar</button>
+                <button class="btn-cancel" onclick="fecharConfiguracao('{{ id_limpo }}')">Voltar</button>
+            </div>
+        </div>
+
+        <div class="header">
+            <div style="display:flex; align-items:center; gap:6px;">
+                <h2 id="titulo-{{ id_limpo }}">{{ stream.nome }}</h2>
+                <button class="btn-config" onclick="forcarRefreshStream('{{ id_limpo }}')" title="Reconectar" style="background:#1e293b; font-size:11px;">🔄</button>
+                <button class="btn-som-bloco" onclick="toggleAudioBloco('{{ id_limpo }}')" id="btn-audio-{{ id_limpo }}" title="Ativar som">🔇 Ativar som</button>
+                <button class="btn-config" onclick="abrirConfiguracao('{{ id_limpo }}')" title="Configurar">⚙️</button>
+            </div>
+            <span class="badge-dot {{ classe_inicial }}" id="badge-{{ id_limpo }}"></span>
+        </div>
+
+        <div class="video-placeholder" style="display: flex; flex-direction: row; padding: 0; background: #000; overflow: hidden;">
+            <div style="flex: 1; position: relative;">
+                <img id="video-{{ id_limpo }}" class="video-real" src="/video/{{ id_limpo }}" alt="Preview {{ stream.nome }}">
+                <div class="video-overlay {{ classe_inicial }}" id="overlay-{{ id_limpo }}">{{ stream.mensagem }}</div>
+            </div>
+            
+            <div style="width: 28px; background: #060d18; border-left: 1px solid #1e3a5f; display: flex; flex-direction: column; padding: 6px 4px 4px 4px; align-items: center; box-sizing: border-box;">
+                <div style="flex: 1; display: flex; gap: 4px; width: 100%; justify-content: center; position: relative; height: 100%;">
+                    <div class="vu-col-vertical">
+                        <div class="vu-bar-fill-vertical" id="vubar-0-{{ id_limpo }}"></div>
+                        <div class="vu-peak-line-vertical" id="vupeak-0-{{ id_limpo }}"></div>
+                    </div>
+                    <div class="vu-col-vertical">
+                        <div class="vu-bar-fill-vertical" id="vubar-1-{{ id_limpo }}"></div>
+                        <div class="vu-peak-line-vertical" id="vupeak-1-{{ id_limpo }}"></div>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; width: 100%; font-size: 8px; font-weight: bold; color: #64748b; margin-top: 4px;">
+                    <span>L</span><span>R</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="status-panel" style="grid-template-columns:1fr 1fr !important;">
+            <div class="status-box status-main">
+                <span class="status-dot {{ classe_inicial }}" id="status-dot-{{ id_limpo }}"></span>
+                <div>
+                    <small>Status atual</small>
+                    <h3 id="status-text-{{ id_limpo }}" class="{{ classe_inicial }}">{{ stream.mensagem }}</h3>
+                </div>
+            </div>
+            <div class="status-box">
+                <small>Tempo sem sinal</small>
+                <h3 id="offline-time-{{ id_limpo }}" class="tempo-sinal">00:00:00</h3>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div id="modal-alarmes" class="modal-base">
+    <div class="modal-content" style="max-width:800px;">
+        <div class="modal-header">
+            <h2>🚨 Central de alarmes</h2>
+            <button class="close-modal" onclick="fecharCentralAlarmes()">✕ Fechar</button>
+        </div>
+        <div class="modal-body">
+            <div class="alarme-status-panel">
+                <div class="alarme-status-title">📡 Status em tempo real</div>
+                <div class="alarme-status-grid">
+                    <div class="alarme-status-item"><div class="tipo">Offline</div><div class="estado ok" id="alarme-rt-offline">● Normal</div></div>
+                    <div class="alarme-status-item"><div class="tipo">Black screen</div><div class="estado ok" id="alarme-rt-black">● Normal</div></div>
+                    <div class="alarme-status-item"><div class="tipo">Mute</div><div class="estado ok" id="alarme-rt-mute">● Normal</div></div>
+                    <div class="alarme-status-item"><div class="tipo">Freeze</div><div class="estado ok" id="alarme-rt-freeze">● Normal</div></div>
+                </div>
+            </div>
+            
+            <div class="som-test-panel" style="margin-bottom: 20px;">
+                <div class="som-test-title">🚨 Simulação Geral de Alarme</div>
+                <div class="som-test-row" style="gap: 10px;">
+                    <label style="font-size: 11px; color: #94a3b8; font-weight: bold;">Tipo de Evento:</label>
+                    <select id="select-tipo-teste" style="background:#0f172a; color:#00d26a; border:1px solid #334155; border-radius:4px; padding:6px; font-size:11px;">
+                        <option value="offline">Stream Offline</option>
+                        <option value="black">Black Screen</option>
+                        <option value="mute">Áudio Mute</option>
+                        <option value="freeze">Freeze</option>
+                    </select>
+                    <button class="btn-som btn-som-teste" id="btn-disparar-teste" onclick="dispararTesteGeral()">▶ Disparar Teste Geral</button>
+                    <button class="btn-som btn-som-stop" onclick="cessarTesteGeral()">⏹ Cessar Teste</button>
+                </div>
+            </div>
+
+            <div class="alarme-grid">
+                <div class="alarme-card">
+                    <div class="alarme-card-header">
+                        <div class="alarme-card-title"><span>📡</span> Stream offline</div>
+                        <label class="toggle"><input type="checkbox" id="alarme-enable-offline"><span class="toggle-slider"></span></label>
+                    </div>
+                    <div class="alarme-row"><label>Delay para alarmar</label>
+                        <select id="alarme-delay-offline">
+                            <option value="0">Imediato</option><option value="5">5s</option><option value="10">10s</option><option value="30">30s</option><option value="60">60s</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="alarme-card">
+                    <div class="alarme-card-header">
+                        <div class="alarme-card-title"><span>📺</span> Black screen</div>
+                        <label class="toggle"><input type="checkbox" id="alarme-enable-black"><span class="toggle-slider"></span></label>
+                    </div>
+                    <div class="alarme-row"><label>Delay para alarmar</label>
+                        <select id="alarme-delay-black">
+                            <option value="0">Imediato</option><option value="5">5s</option><option value="10">10s</option><option value="30">30s</option><option value="60">60s</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="alarme-card">
+                    <div class="alarme-card-header">
+                        <div class="alarme-card-title"><span>🔇</span> Áudio mute</div>
+                        <label class="toggle"><input type="checkbox" id="alarme-enable-mute"><span class="toggle-slider"></span></label>
+                    </div>
+                    <div class="alarme-row"><label>Delay para alarmar</label>
+                        <select id="alarme-delay-mute">
+                            <option value="0">Imediato</option><option value="5">5s</option><option value="10">10s</option><option value="30">30s</option><option value="60">60s</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="alarme-card">
+                    <div class="alarme-card-header">
+                        <div class="alarme-card-title"><span>🧊</span> Freeze</div>
+                        <label class="toggle"><input type="checkbox" id="alarme-enable-freeze"><span class="toggle-slider"></span></label>
+                    </div>
+                    <div class="alarme-row"><label>Delay para alarmar</label>
+                        <select id="alarme-delay-freeze">
+                            <option value="0">Imediato</option><option value="5">5s</option><option value="10">10s</option><option value="30">30s</option><option value="60">60s</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="som-test-panel">
+                <div class="som-test-title">🔊 Teste de som e volume</div>
+                <div class="som-test-row">
+                    <button class="btn-som btn-som-teste" onclick="testarSomAlarme()">▶ Tocar sirene</button>
+                    <button class="btn-som btn-som-offline" onclick="testarSomLoop()">🔁 Tocar em loop</button>
+                    <button class="btn-som btn-som-stop" onclick="pararAlarme()">⏹ Parar</button>
+                </div>
+                <div class="volume-row">
+                    <label>Volume:</label>
+                    <input type="range" id="volume-alarme-central" min="0" max="1" step="0.05" value="0.5" oninput="ajustarVolumeCentral(this.value)">
+                    <span class="volume-val" id="volume-val-central">50%</span>
+                </div>
+                <div style="margin-top:10px; font-size:11px; color:#475569;">⚠️ Clique em qualquer botão para desbloquear o áudio no navegador.</div>
+            </div>
+            
+            <button class="btn-save" style="margin-top: 5px; width: 100%; padding: 12px; font-size: 13px;" onclick="salvarConfigAlarme(); fecharCentralAlarmes();">💾 Salvar Alterações</button>
+        </div>
+    </div>
+</div>
+
+<div id="modal-logs" class="modal-logs">
+    <div class="modal-content" style="background:#0f172a;border:1px solid #1e3a5f;border-radius:10px;width:90vw;max-width:1100px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;">
+        <div class="modal-header">
+            <h2>📋 Histórico de eventos do system</h2>
+            <button class="close-modal" onclick="fecharModalLogs()">✕ Fechar</button>
+        </div>
+        <div class="modal-body" style="padding:0;">
+            <table class="table-logs">
+                <thead><tr><th>Horário</th><th>Praça</th><th>Status Antigo</th><th>Status Novo</th><th>Informações Técnicas</th></tr></thead>
+                <tbody id="log-rows">
+                    <tr><td colspan="5" style="text-align:center;color:#64748b;padding:30px;">Clique em "Ver Logs" para carregar.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div id="log-status-bar">—</div>
+    </div>
+</div>
+
+<script>
+// ── CONFIGURAÇÕES GLOBAIS DE CONTROLE ──
+const cacheStreams = {}, timersFalha = {}, statusAnterior = {}, cacheMsgAnterior = {}, vuState = {}, segEfetivoFalha = {};
+const configAlarmes = { offline: { enabled: true, delay: 30 }, black: { enabled: true, delay: 30 }, mute: { enabled: true, delay: 30 }, freeze: { enabled: true, delay: 30 } };
+
+function carregarConfigAlarmes(){try{const s=localStorage.getItem('noc_alarmes');if(s){const c=JSON.parse(s);Object.keys(configAlarmes).forEach(k=>{if(c[k]){configAlarmes[k].enabled=c[k].enabled??true;configAlarmes[k].delay=c[k].delay??30;}});}}catch(e){}}
+function salvarConfigAlarme(){
+    configAlarmes.offline.enabled=document.getElementById('alarme-enable-offline').checked;
+    configAlarmes.black.enabled=document.getElementById('alarme-enable-black').checked;
+    configAlarmes.mute.enabled=document.getElementById('alarme-enable-mute').checked;
+    configAlarmes.freeze.enabled=document.getElementById('alarme-enable-freeze').checked;
+    configAlarmes.offline.delay=parseInt(document.getElementById('alarme-delay-offline').value);
+    configAlarmes.black.delay=parseInt(document.getElementById('alarme-delay-black').value);
+    configAlarmes.mute.delay=parseInt(document.getElementById('alarme-delay-mute').value);
+    configAlarmes.freeze.delay=parseInt(document.getElementById('alarme-delay-freeze').value);
+    try{localStorage.setItem('noc_alarmes',JSON.stringify(configAlarmes));}catch(e){}
+    alert("Alterações de Alarme Salvas com Sucesso!");
+}
+function aplicarConfigNaModal(){
+    document.getElementById('alarme-enable-offline').checked=configAlarmes.offline.enabled;
+    document.getElementById('alarme-enable-black').checked=configAlarmes.black.enabled;
+    document.getElementById('alarme-enable-mute').checked=configAlarmes.mute.enabled;
+    document.getElementById('alarme-enable-freeze').checked=configAlarmes.freeze.enabled;
+    document.getElementById('alarme-delay-offline').value=configAlarmes.offline.delay;
+    document.getElementById('alarme-delay-black').value=configAlarmes.black.delay;
+    document.getElementById('alarme-delay-mute').value=configAlarmes.mute.delay;
+    document.getElementById('alarme-delay-freeze').value=configAlarmes.freeze.delay;
+}
+carregarConfigAlarmes();
+
+let alarmeAtivo=true,alarmeTocando=false,somAtivado=false,timeoutAutoCorte=null,intervalLogsRT=null,logsCarregando=false;
+let alarmeFailed=false; // play() foi rejeitado pelo browser → tentar de novo no próximo ciclo
+
+function ativarSomManual(){
+    if(somAtivado)return;
+    somAtivado=true;
+    const banner=document.getElementById('banner-ativar-som');
+    if(banner)banner.style.display='none';
+    const el=document.getElementById('audio-alarme');if(!el) return;
+    el.volume=0;
+    el.play().then(()=>{el.pause();el.currentTime=0;el.volume=parseFloat(document.getElementById('volume-alarme-central').value)||0.5;}).catch(()=>{});
+}
+document.addEventListener('click',ativarSomManual,{once:true});
+
+function toggleAlarme(){alarmeAtivo=!alarmeAtivo;const btn=document.getElementById('btn-toggle-alarme');if(btn){btn.textContent=alarmeAtivo?'🔔 Alarme: ON':'🔕 Alarme: OFF';btn.className=alarmeAtivo?'armado':'desarmado';}if(!alarmeAtivo)pararAlarme();}
+
+function tocarAlarme(){
+    if(!alarmeAtivo||alarmeTocando)return;
+    somAtivado=true;
+    const el=document.getElementById('audio-alarme');if(!el) return;
+    el.volume=parseFloat(document.getElementById('volume-alarme-central').value)||0.5;
+    el.currentTime=0;el.loop=true;
+    el.play().then(()=>{
+        alarmeTocando=true;alarmeFailed=false;
+        document.getElementById('btn-silenciar').style.display='inline-block';
+        document.getElementById('badge-alarme-ativo').classList.add('show');
+    }).catch(()=>{alarmeFailed=true;}); // browser bloqueou → flag para retry
+    if(timeoutAutoCorte)clearTimeout(timeoutAutoCorte);
+    timeoutAutoCorte=setTimeout(pararAlarme,30000);
+}
+function pararAlarme(){const el=document.getElementById('audio-alarme');if(el){el.pause();el.currentTime=0;el.loop=false;}alarmeTocando=false;alarmeFailed=false;document.getElementById('btn-silenciar').style.display='none';document.getElementById('badge-alarme-ativo').classList.remove('show');if(timeoutAutoCorte)clearTimeout(timeoutAutoCorte);}
+function silenciarAlarme(){pararAlarme();}
+function ajustarVolumeCentral(v){const el=document.getElementById('audio-alarme');if(el)el.volume=parseFloat(v);const el2=document.getElementById('volume-val-central');if(el2)el2.textContent=Math.round(parseFloat(v)*100)+'%';}
+function testarSomAlarme(){somAtivado=true;const el=document.getElementById('audio-alarme');if(el){el.volume=parseFloat(document.getElementById('volume-alarme-central').value)||0.5;el.currentTime=0;el.loop=false;el.play().catch(()=>{});}}
+function testarSomLoop(){somAtivado=true;const el=document.getElementById('audio-alarme');if(el){el.volume=parseFloat(document.getElementById('volume-alarme-central').value)||0.5;el.currentTime=0;el.loop=true;el.play().then(()=>{alarmeTocando=true;document.getElementById('btn-silenciar').style.display='inline-block';}).catch(()=>{});}}
+
+function abrirCentralAlarmes(){aplicarConfigNaModal();document.getElementById('modal-alarmes').classList.add('show');atualizarStatusRealtime();}
+function fecharCentralAlarmes(){document.getElementById('modal-alarmes').classList.remove('show');}
+
+function dispararTesteGeral() {
+    const tipo = document.getElementById('select-tipo-teste').value;
+    const btn = document.getElementById('btn-disparar-teste');
+    const ids = Object.keys(cacheStreams);
+    if(!ids.length){alert('Nenhum stream carregado ainda.');return;}
+    btn.classList.add('testando'); btn.textContent = '⏳ Simulando...';
+    fetch(`/teste/${ids[0]}/${tipo}`).then(()=>{ somAtivado=true; tocarAlarme(); });
+}
+
+function cessarTesteGeral() {
+    const btn = document.getElementById('btn-disparar-teste');
+    const ids = Object.keys(cacheStreams);
+    if(!ids.length) return;
+    fetch(`/teste/${ids[0]}/ok`).then(()=>{ btn.classList.remove('testando'); btn.textContent = '▶ Disparar Teste Geral'; pararAlarme(); });
+}
+
+function atualizarStatusRealtime(){
+    ['offline','black','mute','freeze'].forEach(t=>{
+        const el=document.getElementById(`alarme-rt-${t}`);if(!el)return;
+        if(!configAlarmes[t].enabled){el.className='estado desabilitado';el.textContent='○ Desabilitado';return;}
+        let ativo=false;
+        Object.values(cacheStreams).forEach(s=>{
+            const msg=String(s.mensagem||'').toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            if(t==='offline'&&(msg.includes('OFFLINE')||msg.includes('SEM SINAL')||msg.includes('CAPTURA')))ativo=true;
+            if(t==='black'&&msg.includes('BLACK'))ativo=true;
+            if(t==='mute'&&(msg.includes('MUTE')||msg.includes('SEM AUDIO')))ativo=true;
+            if(t==='freeze'&&msg.includes('FREEZE'))ativo=true;
+        });
+        el.className=ativo?'estado ativo':'estado ok';
+        el.textContent=ativo?'⚠ Alarme ativo':'● Normal';
+    });
+}
+
+function dbToPct(db){return Math.max(0,Math.min(1,(db+60)/60));}
+function initVuState(id){if(vuState[id])return;vuState[id]=[0,1].map(()=>({current:-60,target:-60,peak:-60,peakHold:0}));}
+function setVuTargets(id,dbs){
+    initVuState(id);
+    vuState[id][0].target=Math.max(-60,Math.min(0,dbs[0]||-60));
+    vuState[id][1].target=Math.max(-60,Math.min(0,dbs[1]||-60));
+}
+function vuAnimLoop() {
+    const ATTACK=0.45, RELEASE=0.08, PEAK_FRAMES=60;
+    Object.keys(vuState).forEach(id => {
+        [0, 1].forEach(chIdx => {
+            const ch = vuState[id][chIdx];
+            const spd = ch.target > ch.current ? ATTACK : RELEASE;
+            ch.current += (ch.target - ch.current) * spd;
+            const pct = dbToPct(ch.current);
+
+            const bar = document.getElementById(`vubar-${chIdx}-${id}`);
+            if (bar) bar.style.height = (pct * 100).toFixed(1) + '%';
+
+            if (ch.current >= ch.peak) { ch.peak = ch.current; ch.peakHold = PEAK_FRAMES; }
+            else { ch.peakHold--; if (ch.peakHold <= 0) ch.peak = Math.max(-60, ch.peak - 0.3); }
+
+            const peakPct = dbToPct(ch.peak);
+            const peakLine = document.getElementById(`vupeak-${chIdx}-${id}`);
+            if (peakLine) {
+                if (peakPct > 0.02) { peakLine.style.bottom = (peakPct * 100).toFixed(1) + '%'; peakLine.style.opacity = '0.9'; }
+                else { peakLine.style.opacity = '0'; }
+            }
+        });
+    });
+    requestAnimationFrame(vuAnimLoop);
+}
+requestAnimationFrame(vuAnimLoop);
+
+// ── 1. MOTOR DE VÍDEO SSE (UMA conexão para TODOS os streams — sem limite HTTP/1.1) ──
+let _sseVideo = null;
+
+function iniciarSSEVideo() {
+    if (_sseVideo) { try { _sseVideo.close(); } catch(e) {} _sseVideo = null; }
+    _sseVideo = new EventSource('/api/stream-video');
+    _sseVideo.onmessage = function(e) {
+        if (!e.data || e.data.startsWith(':')) return;
+        // Esconde a tela de loading na primeira mensagem SSE recebida + 1s extra
+        const ls = document.getElementById('loading-screen');
+        if (ls && ls.style.display !== 'none') {
+            setTimeout(() => {
+                ls.style.transition = 'opacity 0.8s ease';
+                ls.style.opacity = '0';
+                setTimeout(() => ls.style.display = 'none', 800);
+            }, 1000);
+        }
+        try {
+            const frames = JSON.parse(e.data);
+            for (const [id, b64] of Object.entries(frames)) {
+                const img = document.getElementById(`video-${id}`);
+                if (img) img.src = 'data:image/jpeg;base64,' + b64;
+            }
+        } catch(err) {}
+    };
+    _sseVideo.onerror = function() {
+        _sseVideo.close(); _sseVideo = null;
+        setTimeout(iniciarSSEVideo, 3000);
+    };
+}
+iniciarSSEVideo();
+
+// Fallback: esconde loading após 8s mesmo que SSE não chegue
+setTimeout(() => {
+    const ls = document.getElementById('loading-screen');
+    if (ls && ls.style.display !== 'none') {
+        ls.style.transition = 'opacity 0.8s ease';
+        ls.style.opacity = '0';
+        setTimeout(() => ls.style.display = 'none', 800);
+    }
+}, 8000);
+
+async function forcarRefreshStream(id) {
+    const card = document.getElementById(`card-${id}`);
+    if (card) card.style.opacity = '0.6';
+    try { await fetch(`/api/reiniciar/${id}`, { method: 'POST' }); } catch(e) {}
+    if (card) card.style.opacity = '1';
+}
+
+function abrirConfiguracao(id){document.getElementById(`config-panel-${id}`)?.classList.add('active');}
+function fecharConfiguracao(id){document.getElementById(`config-panel-${id}`)?.classList.remove('active');}
+
+async function salvarConfiguracao(id){
+    const nome=document.getElementById(`input-nome-${id}`).value;
+    const proto=document.getElementById(`input-proto-${id}`).value;
+    const url=document.getElementById(`input-url-${id}`).value;
+    try{
+        const r=await fetch(`/api/configurar/${id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome,protocolo:proto,url,porta:''})});
+        if(r.ok){document.getElementById(`titulo-${id}`).textContent=nome;fecharConfiguracao(id);forcarRefreshStream(id);}
+        else alert('Erro ao salvar.');
+    }catch(e){console.error(e);}
+}
+
+function obterClasseStatus(stream){
+    const id=stream.id, msg=String(stream.mensagem||'').toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const isOffline=msg.includes('OFFLINE')||msg.includes('SEM SINAL')||msg.includes('CAPTURA');
+    const iSBlack=msg.includes('BLACK');
+    const isFreeze=msg.includes('FREEZE');
+    const isMute=msg.includes('MUTE')||msg.includes('SEM AUDIO');
+    const isRobot=stream.audio_robotized===true||msg.includes('ROBOT');
+    // Sem movimento mas com áudio normal: provável vinheta/card/intervalo comercial — só informativo, nunca alarma
+    const isEstatica=msg.includes('ESTATICA');
+
+    if (isEstatica) { timersFalha[id]=null; segEfetivoFalha[id]=null; return 'warning'; }
+
+    if (!isOffline && !iSBlack && !isFreeze && !isMute && !isRobot) {
+        timersFalha[id]=null;
+        segEfetivoFalha[id]=null;
+        return 'ok';
+    }
+
+    if(!timersFalha[id])timersFalha[id]=Date.now();
+
+    const seg=Math.floor((Date.now()-timersFalha[id])/1000);
+    // Aproveita o tempo já acumulado pelo servidor na mensagem, ex: "Freeze detectado (126s)"
+    // Evita que o reload da página zere o timer quando o fault já está em curso há muito tempo.
+    // Guarda em segEfetivoFalha para o cronômetro exibido usar o MESMO número usado aqui na
+    // decisão do alarme — senão a tela mostra um tempo diferente do que está nos logs/mensagem
+    // quando vídeo e áudio falham em momentos diferentes (cada um com sua própria contagem).
+    const _ms=msg.match(/\((\d+)S\)/);
+    const segEfetivo=_ms?Math.max(seg,parseInt(_ms[1])):seg;
+    segEfetivoFalha[id]=segEfetivo;
+
+    if(isOffline&&!configAlarmes.offline.enabled)return'warning';
+    if(iSBlack&&!configAlarmes.black.enabled)return'warning';
+    if(isMute&&!configAlarmes.mute.enabled)return'warning';
+    if(isFreeze&&!configAlarmes.freeze.enabled)return'warning';
+
+    const lim=isOffline?configAlarmes.offline.delay:iSBlack?configAlarmes.black.delay:isMute?configAlarmes.mute.delay:isFreeze?configAlarmes.freeze.delay:isRobot?30:0;
+    return(segEfetivo>=lim)?'critical':'warning';
+}
+
+function formatarTempo(s){return[Math.floor(s/3600),Math.floor((s%3600)/60),s%60].map(v=>String(v).padStart(2,'0')).join(':');}
+function atualizarCronometro(id,cls){
+    const el=document.getElementById(`offline-time-${id}`);if(!el)return;
+    if(cls!=='ok'&&segEfetivoFalha[id]!=null){el.textContent=formatarTempo(segEfetivoFalha[id]);el.style.color=cls==='critical'?'#ff3b3b':'#ffcc00';}
+    else{el.textContent='00:00:00';el.style.color='#00d26a';}
+}
+
+// loopsVideosIniciados removido — SSE gerencia todos os streams numa única conexão
+
+// ── 2. MOTOR DE STATUS E TELEMETRIA DE ÁUDIO (Velocidade máxima de varredura) ──
+async function atualizarStatus(){
+    try {
+        const r = await fetch('/api/status'); 
+        if(!r.ok) return;
+        const streams = await r.json();
+        const CLS = ['ok', 'warning', 'critical']; 
+        let temCritico = false;
+        
+        streams.forEach(stream => {
+            try {
+                if (!stream || !stream.id) return;
+
+                const id = String(stream.id).trim().toLowerCase().replace(/\s+/g, '');
+                cacheStreams[id] = stream;
+                
+                if (!stream.mensagem) stream.mensagem = "Inicializando fluxo";
+                
+                const cls = obterClasseStatus(stream);
+                const ant = statusAnterior[id];
+                
+                if(cls === 'critical' && ant !== 'critical') tocarAlarme();
+                statusAnterior[id] = cls; 
+                if(cls === 'critical') temCritico = true;
+                
+                atualizarCronometro(id, cls);
+                
+                const msgAnt = cacheMsgAnterior[id];
+                const domMudou = (cls !== ant || stream.mensagem !== msgAnt);
+                cacheMsgAnterior[id] = stream.mensagem;
+                
+                if(domMudou){
+                    const card = document.getElementById(`card-${id}`);
+                    if (card) {
+                        const badge = document.getElementById(`badge-${id}`);
+                        const ov = document.getElementById(`overlay-${id}`);
+                        const dot = document.getElementById(`status-dot-${id}`);
+                        const txt = document.getElementById(`status-text-${id}`);
+                        
+                        CLS.forEach(c => {
+                            card.classList.remove(c);
+                            badge?.classList.remove(c);
+                            ov?.classList.remove(c);
+                            dot?.classList.remove(c);
+                            txt?.classList.remove(c);
+                        });
+                        
+                        card.classList.add(cls);
+                        badge?.classList.add(cls);
+                        ov?.classList.add(cls);
+                        dot?.classList.add(cls);
+                        txt?.classList.add(cls);
+                        
+                        if(ov){ 
+                            ov.textContent = stream.mensagem; 
+                            ov.style.display = cls === 'ok' ? 'none' : 'block'; 
+                        }
+                        if(txt) txt.textContent = stream.mensagem;
+                    }
+                }
+                
+                // Vídeo gerenciado pelo SSE global (iniciarSSEVideo)
+                // Níveis de áudio atualizados pelo polling rápido (atualizarAudio)
+            } catch (erroPraca) {
+                console.error(`Erro na praça:`, erroPraca);
+            }
+        });
+        
+        if(!temCritico && alarmeTocando) pararAlarme();
+        if(!temCritico) alarmeFailed=false; // sem crítico: limpa flag de retry
+        if(temCritico && alarmeFailed && !alarmeTocando) tocarAlarme(); // retry se play() falhou antes
+        if(document.getElementById('modal-alarmes').classList.contains('show')) atualizarStatusRealtime();
+    } catch(e) {
+        console.error('[NOC MASTER STATUS ERROR]', e);
+    }
+}
+
+// 1000ms: polling a 200ms (5×/s) sobrecarregava JS com parse de JSON e
+// manipulação de DOM em alta frequência — 1Hz é suficiente para monitoramento
+// e reduz 5× a pressão de memória no browser (principal causa de OOM com
+// muitos streams simultâneos).
+setInterval(atualizarStatus, 1000);
+
+// Polling rápido exclusivo para níveis de áudio — endpoint leve (só números),
+// 100ms = 10×/s, suficiente para VU meter fluido sem pressão de memória.
+async function atualizarAudio() {
+    try {
+        const r = await fetch('/api/audio-levels');
+        if (!r.ok) return;
+        const levels = await r.json();
+        for (const [id, dbs] of Object.entries(levels)) {
+            setVuTargets(id, dbs);
+        }
+    } catch(e) {}
+}
+setInterval(atualizarAudio, 100);
+atualizarAudio();
+
+function setLogStatus(msg){const el=document.getElementById('log-status-bar');if(el)el.textContent=msg;}
+async function carregarLogs(){
+    if(logsCarregando)return;logsCarregando=true;
+    const tbody=document.getElementById('log-rows');if(!tbody){logsCarregando=false;return;}
+    setLogStatus('⏳ Buscando logs...');
+    if(!tbody.dataset.loaded)tbody.innerHTML=`<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px;">⏳ Carregando…</td></tr>`;
+    try{
+        const r=await fetch(`/api/logs?_t=${Date.now()}`);if(!r.ok)throw new Error(`HTTP ${r.status}`);
+        const logs=await r.json();tbody.dataset.loaded='1';
+        if(!logs.length){tbody.innerHTML=`<tr><td colspan="5" style="text-align:center;color:#64748b;padding:30px;">Nenhum evento registrado.</td></tr>`;setLogStatus('Nenhum evento encontrado.');logsCarregando=false;return;}
+        
+        const frag=document.createDocumentFragment();
+        [...logs].reverse().forEach(log=>{
+            const tr=document.createElement('tr');
+            const ca=String(log.status_anterior||'').toLowerCase(),cn=String(log.status_atual||'').toLowerCase();
+            tr.innerHTML = `
+            <td>${log.timestamp}</td>
+            <td><strong>${log.praca}</strong></td>
+            <td><span class="badge-log ${ca}">${String(log.status_anterior)}</span></td>
+            <td><span class="badge-log ${cn}">${String(log.status_atual)}</span></td>
+            <td>${log.detalhes}</td>`;
+            frag.appendChild(tr); 
+        });
+        tbody.innerHTML='';
+        tbody.appendChild(frag); 
+        setLogStatus(`✅ ${logs.length} eventos — atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
+    }catch(err){tbody.innerHTML=`<tr><td colspan="5" style="text-align:center;color:#ff3b3b;padding:30px;">❌ Erro: ${err.message}</td></tr>`;setLogStatus(`Erro: ${err.message}`);}
+    finally{logsCarregando=false;}
+}
+function abrirModalLogs(){document.getElementById('modal-logs').classList.add('show');carregarLogs();if(!intervalLogsRT)intervalLogsRT=setInterval(carregarLogs,10000);}
+function fecharModalLogs(){document.getElementById('modal-logs').classList.remove('show');if(intervalLogsRT){clearInterval(intervalLogsRT);intervalLogsRT=null;}delete document.getElementById('log-rows').dataset.loaded;}
+function exportarParaExcel(){window.location.href='/api/logs/exportar-excel';}
+
+let audioBlocoAtual=null, audioReconectarTimer=null;
+function toggleAudioBloco(id){
+    const audio=document.getElementById('audio-monitor'),btn=document.getElementById(`btn-audio-${id}`);
+    if(!audio)return;
+
+    if(audioBlocoAtual===id&&!audio.paused){
+        // Desativar som
+        if(audioReconectarTimer){clearTimeout(audioReconectarTimer);audioReconectarTimer=null;}
+        audio.onended=null; audio.onerror=null;
+        audio.pause(); audio.src='';
+        audioBlocoAtual=null;
+        document.querySelectorAll('.btn-som-bloco').forEach(b=>{b.innerHTML='🔇 Ativar som';b.classList.remove('ativo');});
+        return;
+    }
+
+    // Parar áudio anterior
+    if(audioReconectarTimer){clearTimeout(audioReconectarTimer);audioReconectarTimer=null;}
+    audio.onended=null; audio.onerror=null;
+    audio.pause(); audio.src='';
+    document.querySelectorAll('.btn-som-bloco').forEach(b=>{b.innerHTML='🔇 Ativar som';b.classList.remove('ativo');});
+
+    audioBlocoAtual=id;
+    if(btn){btn.innerHTML='🔊 Desativar som';btn.classList.add('ativo');}
+
+    function conectarAudio(){
+        if(audioBlocoAtual!==id)return;
+        audio.src=`/audio/${id}?_ts=${Date.now()}`;
+        audio.play().catch(err=>console.error('[NOC AUDIO]',err));
+    }
+    // Auto-reconecta quando o stream de áudio cai (FFmpeg morreu / relay reiniciou)
+    audio.onended=()=>{if(audioBlocoAtual===id){audioReconectarTimer=setTimeout(conectarAudio,1500);}};
+    audio.onerror=()=>{if(audioBlocoAtual===id){audioReconectarTimer=setTimeout(conectarAudio,3000);}};
+    conectarAudio();
+}
+</script>
+</body>
+</html>

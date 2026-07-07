@@ -1,0 +1,28 @@
+# Logs gerados em runtime
+*.log
+log_*.json
+eventos.log
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# GStreamer / FFmpeg temporários
+gst_stderr_*.log
+relay_stderr_*.log
+ffmpeg_decode_*.log
+
+# Excel exportado
+auditoria_noc.xlsx
+
+# Ambiente
+.env
+*.db
+
+# Arquivos antigos de log
+*.old
+watchdog.log.old

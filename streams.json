@@ -1,0 +1,86 @@
+[
+    {
+        "id": "goiania",
+        "nome": "GOIANIA",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10022",
+        "porta": ""
+    },
+    {
+        "id": "rioverde",
+        "nome": "RIOVERDE",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10023",
+        "porta": ""
+    },
+    {
+        "id": "itumbiara",
+        "nome": "ITUMBIARA",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10024",
+        "porta": ""
+    },
+    {
+        "id": "jatai",
+        "nome": "JATAI",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10025",
+        "porta": ""
+    },
+    {
+        "id": "catalao",
+        "nome": "CATALAO",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10026",
+        "porta": ""
+    },
+    {
+        "id": "luziania",
+        "nome": "LUZIANIA",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10027",
+        "porta": ""
+    },
+    {
+        "id": "anapolis",
+        "nome": "ANAPOLIS",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10028",
+        "porta": ""
+    },
+    {
+        "id": "porangatu",
+        "nome": "PORANGATU",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10029",
+        "porta": ""
+    },
+    {
+        "id": "palmas",
+        "nome": "PALMAS",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10030",
+        "porta": ""
+    },
+    {
+        "id": "gurupi",
+        "nome": "GURUPI",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10031",
+        "porta": ""
+    },
+    {
+        "id": "araguaina",
+        "nome": "ARAGUAINA",
+        "protocolo": "UDP",
+        "url": "udp://10.10.2.92:10032",
+        "porta": ""
+    },
+    {
+        "id": "participacao",
+        "nome": "PART GLOBO TVU 8",
+        "protocolo": "RTMP",
+        "url": "",
+        "porta": ""
+    }
+]

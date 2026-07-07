@@ -1,0 +1,56 @@
+python -m uvicorn app:app --0.0.0.0 --port 8002
+
+1. Dependências do Sistema Operacional (Crucial)
+
+    GStreamer: Instalado e com o executável disponível exatamente em C:\Program Files\gstreamer\1.0\msvc_x86_64\bin\gst-launch-1.0.exe.
+    FFmpeg: Instalado e extraído exatamente na pasta C:\ffmpeg\ffmpeg-8.1.1\bin\ffmpeg.exe.
+
+2. Bibliotecas do Python
+    pip install fastapi uvicorn opencv-python numpy pandas openpyxl pydantic jinja2 python-multipart
+
+    fastapi e uvicorn: Para criar e rodar o servidor web.
+    opencv-python (cv2) e numpy: Para a análise de brilho, detecção de freeze (diferença de matriz) e manipulação dos frames.
+    pandas e openpyxl: Para estruturar a exportação dos logs e gerar o arquivo Excel (.xlsx).
+    pydantic: Para validação dos dados (seu ConfigSchema).
+    jinja2: Para renderizar o seu index.html.
+    python-multipart: Necessário pelo FastAPI caso haja recebimento de formulários ou arquivos de mídia nas rotas.
+
+        pip install fastapi
+        pip install uvicorn
+        pip install opencv-python
+        pip install numpy
+        pip install pandas
+        pip install openpyxl
+        pip install pydantic
+        pip install jinja2
+        pip install python-multipart
+
+3. Estrutura de Pastas Necessária
+
+    📁 SeuProjeto/
+ ├── 📄 app.py
+ ├── 📄 monitor.py
+ ├── 📄 streams.json
+ ├── 📁 templates/
+ │    └── 📄 index.html
+ └── 📁 static/
+
+    (Se as pastas templates e static não existirem, crie-as. Coloque o seu arquivo HTML dentro de templates).
+
+4. Como Executar no VSCode
+    
+    python -m uvicorn app:app --reload
+
+        app: Refere-se ao nome do seu arquivo principal (app.py).
+
+   :app: Refere-se à instância do FastAPI dentro do arquivo (app = FastAPI(...)).
+
+   --reload: Faz com que o servidor reinicie automaticamente sempre que você salvar uma alteração no código,
+   o que agiliza muito o desenvolvimento.
+   
+   Assim que rodar o comando, o terminal mostrará que o servidor subiu (geralmente na porta 8000). Basta abrir o navegador
+   e acessar http://localhost:8000.
+
+
+   colocar um log_eventos.json para cada pip
+   colocar para apagar de 30 em 30 min, mas antes de apagar, adicionar os registros em um log.txt de cada pip
