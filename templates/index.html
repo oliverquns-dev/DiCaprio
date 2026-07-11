@@ -567,6 +567,14 @@ requestAnimationFrame(vuAnimLoop);
 
 // ── 1. MOTOR DE VÍDEO SSE (UMA conexão para TODOS os streams — sem limite HTTP/1.1) ──
 let _sseVideo = null;
+const _frameUrls = {};  // guarda a URL anterior de cada stream para revogação imediata
+
+function _b64ToBlob(b64) {
+    const bin = atob(b64);
+    const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return new Blob([buf], { type: 'image/jpeg' });
+}
 
 function iniciarSSEVideo() {
     if (_sseVideo) { try { _sseVideo.close(); } catch(e) {} _sseVideo = null; }
@@ -586,7 +594,11 @@ function iniciarSSEVideo() {
             const frames = JSON.parse(e.data);
             for (const [id, b64] of Object.entries(frames)) {
                 const img = document.getElementById(`video-${id}`);
-                if (img) img.src = 'data:image/jpeg;base64,' + b64;
+                if (!img) continue;
+                const newUrl = URL.createObjectURL(_b64ToBlob(b64));
+                if (_frameUrls[id]) URL.revokeObjectURL(_frameUrls[id]);
+                _frameUrls[id] = newUrl;
+                img.src = newUrl;
             }
         } catch(err) {}
     };

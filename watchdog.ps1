@@ -39,11 +39,24 @@ while ($true) {
     }
 
     Log "Iniciando MosaicoNOC (uvicorn)..."
-    # Redirecao via cmd /c em vez de nativa do PowerShell: no PS 5.1, redirecionar stderr de um
-    # executavel nativo (*>> ou 2>&1) embrulha cada linha num NativeCommandError, mesmo quando o
-    # processo roda normalmente (uvicorn loga INFO em stderr por padrao).
-    $cmdLine = "`"$python`" -m uvicorn app:app --host 0.0.0.0 --port $porta >> `"$logFile`" 2>&1"
-    & cmd /c $cmdLine
-    Log "Processo encerrado (exit code $LASTEXITCODE). Reiniciando em 5s..."
+    $pinfo = New-Object System.Diagnostics.ProcessStartInfo
+    $pinfo.FileName = $python
+    $pinfo.Arguments = "-m uvicorn app:app --host 0.0.0.0 --port $porta"
+    $pinfo.WorkingDirectory = $PSScriptRoot
+    $pinfo.UseShellExecute = $false
+    $pinfo.RedirectStandardOutput = $true
+    $pinfo.RedirectStandardError  = $true
+    $pinfo.CreateNoWindow = $true
+    $proc = [System.Diagnostics.Process]::Start($pinfo)
+    $proc.BeginOutputReadLine()
+    $proc.BeginErrorReadLine()
+    Register-ObjectEvent -InputObject $proc -EventName OutputDataReceived -Action {
+        if ($Event.SourceEventArgs.Data) { Add-Content -Path $using:logFile -Value $Event.SourceEventArgs.Data -Encoding utf8 }
+    } | Out-Null
+    Register-ObjectEvent -InputObject $proc -EventName ErrorDataReceived -Action {
+        if ($Event.SourceEventArgs.Data) { Add-Content -Path $using:logFile -Value $Event.SourceEventArgs.Data -Encoding utf8 }
+    } | Out-Null
+    $proc.WaitForExit()
+    Log "Processo encerrado (exit code $($proc.ExitCode)). Reiniciando em 5s..."
     Start-Sleep -Seconds 5
 }

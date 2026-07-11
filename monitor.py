@@ -31,11 +31,13 @@ def _encerrar_evento(stream_id, tipo):
         return
     fim = datetime.now()
     duracao = int((fim - inicio).total_seconds())
+    mins, segs = divmod(duracao, 60)
+    duracao_str = f"{mins}m {segs}s" if mins > 0 else f"{segs}s"
     nome = stream_id.upper()
     linha = (
         f"[{inicio.strftime('%d/%m %H:%M:%S')}] "
         f"{nome:<12} {tipo:<10} -> "
-        f"durou {duracao}s -> recuperado {fim.strftime('%H:%M:%S')}\n"
+        f"durou {duracao_str} -> recuperado {fim.strftime('%H:%M:%S')}\n"
     )
     with _eventos_lock:
         with open("eventos.log", "a", encoding="utf-8") as f:
@@ -197,7 +199,7 @@ def iniciar_relay_udp(stream):
         # genpts = regenera timestamps (evita pausa no decoder por PCR ruim)
         # discardcorrupt = descarta pacotes corrompidos antes do decoder
         # Streams com apenas jitter de encoder (RIOVERDE, GURUPI) usam só genpts.
-        STREAMS_COM_DISCARDCORRUPT = {"catalao", "gurupi"}
+        STREAMS_COM_DISCARDCORRUPT = {"catalao", "gurupi", "palmas", "luziania", "porangatu", "araguaina"}
         if stream_id in STREAMS_COM_DISCARDCORRUPT:
             fflags_relay = "genpts+nobuffer+discardcorrupt"
         else:
@@ -448,9 +450,11 @@ def monitorar_stream(stream):
 
         _t_inicio_frame = time.time()
         try:
-            # UDP: 2s para desbloquear quando a fonte está offline
+            # UDP: 3s — discardcorrupt pode descartar rajadas longas que deixam o GStreamer
+            # sem dados por 2-3s sem ser queda real de sinal. Era 2s, aumentado para reduzir
+            # falsos "offline" durante bursts de pacotes corrompidos.
             # RTMP/HLS: 8s — FFmpeg pode bufferizar; evita bloquear a thread se o servidor travar
-            read_timeout = 8.0 if is_multi_proto else 2.0
+            read_timeout = 8.0 if is_multi_proto else 3.0
             raw_frame = leitor.ler(read_timeout)
         except Exception:
             raw_frame = b""
@@ -467,9 +471,11 @@ def monitorar_stream(stream):
             # Audio chegando intacto enquanto o vídeo falha é forte sinal de que a fonte/relay
             # estão bem e o soluço é local/transitório no decoder — damos mais tolerância antes
             # de gritar "offline" e antes de reiniciar, em vez de tratar como queda real.
-            audio_saudavel = status_streams[stream_id].get("tempo_sem_audio", 999) < 5
-            limite_critico  = 8 if audio_saudavel else 3
-            limite_reinicio = 14 if audio_saudavel else 6
+            # Threshold elevado para 15s: áudio pode cair brevemente junto com burst de
+            # pacotes corrompidos sem ser falha real — 5s era muito agressivo.
+            audio_saudavel = status_streams[stream_id].get("tempo_sem_audio", 999) < 15
+            limite_critico  = 12 if audio_saudavel else 6
+            limite_reinicio = 20 if audio_saudavel else 10
 
             # Só declara "offline" depois do limite de falhas consecutivas (evita falso alarme por glitch breve)
             if falhas >= limite_critico:

@@ -3,7 +3,7 @@
         "id": "goiania",
         "nome": "GOIANIA",
         "protocolo": "UDP",
-        "url": "udp://10.10.2.92:10022",
+        "url": "udp://10.10.2.92",
         "porta": ""
     },
     {
@@ -78,7 +78,7 @@
     },
     {
         "id": "participacao",
-        "nome": "PART GLOBO TVU 8",
+        "nome": "GLOBO PLAY",
         "protocolo": "RTMP",
         "url": "",
         "porta": ""
